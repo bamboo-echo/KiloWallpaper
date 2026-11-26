@@ -11,13 +11,14 @@
 | `c/` | `build.bat` | 同上，链接 psapi.lib（资源快照日志用） |
 | `rust/` | `cargo build --release` | windows crate，只链系统 DLL |
 | `zig/` | `zig build` | 需 MSVC/SDK 环境（vcvars64） |
+| `asm/` | `build.bat` | ml64 + link，零 CRT，仅主程序 |
 
 CI（`.github/workflows/build.yml`）会在每次 push/PR 上并行编译五套，
 跑 PE 有效性自检，并用 `tools/verify_claims.py` 校验 README 数字。
 
 ## 硬性约定
 
-- **零第三方运行时依赖**。四套实现都只链 Windows 系统 DLL。
+- **零第三方运行时依赖**。五套实现都只链 Windows 系统 DLL。
   引第三方库前先想清楚是否违背项目定位。
 - **`.bat` / `.cmd` 必须 GBK（或 UTF-8 with BOM）+ CRLF**。
   git 默认写入的 UTF-8 无 BOM + LF 在中文系统 cmd.exe 下会断行错乱

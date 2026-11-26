@@ -3,8 +3,8 @@
 [![build](https://github.com/bamboo-echo/KiloWallpaper/actions/workflows/build.yml/badge.svg)](https://github.com/bamboo-echo/KiloWallpaper/actions/workflows/build.yml)
 
 **下载**：[Releases](https://github.com/bamboo-echo/KiloWallpaper/releases/latest) 提供五套实现的
-即用 exe（主程序 + 守护成对，解压即用，不装任何运行时）。文件名带语言前缀：
-`DynamicWallpaper-cpp.exe` / `-c.exe` / `-rust.exe` / `-zig.exe` / `-asm.exe`。
+即用 exe，解压即用，不装任何运行时。cpp / c / rust / zig 含主程序与守护，asm 仅含主程序。
+文件名带语言前缀：`DynamicWallpaper-cpp.exe` / `-c.exe` / `-rust.exe` / `-zig.exe` / `-asm.exe`。
 自己日常用选 **c 版**（视频方案里体积最小、CPU 最低）；以 **cpp 版**为参考基准（本文数字由它产出）。
 换素材：编辑 exe 旁的 `wallpaper.txt` 首行，3 秒内热切换。
 
@@ -134,7 +134,7 @@ zig 多出来的 88 MB 查到了底：跳过 MF 解码器（`KW_NO_READER=1`）�
 和 C 版没有区别，差异在 MF 运行时内部分配 surface 池的行为上，应用层没有安全的改法。
 这是对照实现的已知情况，不是 bug，也修不动。
 
-四套对照实现的细节各见目录内 README。
+各实现的细节各见目录内 README。
 
 其余目录：
 
@@ -290,7 +290,7 @@ uninstall.bat
 2. **校验 README 数字**：跑 `tools\verify_claims.py`，README 里写的行数与
    二进制体积必须与实际一致，否则 CI 变红。
    —— 这条专门防「改了代码忘了更新文档里的数字」。
-3. **tag 汇总发布**：推 `v*` tag 时下载全部产物，加语言前缀（防四套同名 exe
+3. **tag 汇总发布**：推 `v*` tag 时下载全部产物，加语言前缀（防不同实现的同名 exe
    互相覆盖）打包成 zip，创建 GitHub Release。asm 版只有主程序，无守护成对。
 4. **零第三方 action**：只用 checkout / upload-artifact / download-artifact / cache，
    工具链靠 runner 预装（MSVC 2022、Rust stable、Python、gh CLI）与各 `build.bat`

@@ -19,6 +19,7 @@ DirectComposition 呈现 + 无缝循环。静态图渲染 CPU 精确为 0。
 | --- | --- |
 | `main.asm` | 全部功能：入口、窗口与消息循环、看门狗、GDI+ 静态图、视频链（MF/D3D11/DXVA/DComp）、桌面嵌入、热重载、退出握手、资源快照 |
 | `build.bat` | 编译（ml64 + link，零 CRT，vswhere 定位 MSVC） |
+| `monitor.ps1` | 可选外部监控：由计划任务定期调用，检查进程、心跳、CPU、错误与 z 序 |
 | `关闭壁纸.bat` | 优雅关闭（写 `wallpaper.quit` 握手） |
 | `wallpaper.txt.example` | 素材路径配置模板 |
 
