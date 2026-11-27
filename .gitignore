@@ -45,6 +45,7 @@ wallpaper.ok
 wallpaper.quit
 wallpaper.graceful
 wallpaper.*.pid
+wallpaper.lock
 wallpaper.embed
 
 # -------- 运行时日志 --------
@@ -64,10 +65,14 @@ shot_*.png
 icons_check.png
 win_content.png
 
-# -------- 多语言构建缓存 --------
+# -------- 多语言构建缓存与 macOS 产物 --------
 zig/.zig-cache/
 zig/zig-out/
 rust/target/
+/macos/DynamicWallpaper
+/macos/.DynamicWallpaper.tmp.*
+/macos/*.tar.gz
+.DS_Store
 .workbuddy/
 
 # -------- Python --------

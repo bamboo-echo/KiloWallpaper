@@ -1,7 +1,7 @@
-# KiloWallpaper CI/CD - 五套实现并行编译 + README 校验 + tag 汇总发布
+# KiloWallpaper CI/CD - Windows 五套实现 + macOS 原生版编译、README 校验与 tag 发布
 #
 # 干什么：
-#   1. 并行编译五套实现（cpp / c / rust / zig / asm），各自上传 artifact
+#   1. 并行编译 Windows 五套实现与 macOS 原生版，各自上传 artifact
 #   2. verify job 跑 tools\verify_claims.py：README 里的行数/体积数字必须与实际一致
 #   3. tag（v*）推送时：下载全部产物，打包 zip 并创建 GitHub Release
 #
@@ -189,6 +189,38 @@ jobs:
             asm/DynamicWallpaper.exe
           if-no-files-found: error
 
+  build-macos:
+    name: 编译 macOS
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 编译（通用二进制，零第三方依赖）
+        run: ARCHS=universal2 ./build.sh
+        working-directory: macos
+
+      - name: 自检：Mach-O 有效且命令行可运行
+        run: |
+          test -x macos/DynamicWallpaper
+          file macos/DynamicWallpaper
+          lipo -archs macos/DynamicWallpaper
+          macos/DynamicWallpaper --help
+        shell: bash
+
+      - name: 打包 tar.gz（保留可执行权限）
+        run: |
+          COPYFILE_DISABLE=1 tar -czf KiloWallpaper-macos.tar.gz \
+            DynamicWallpaper build.sh Sources wallpaper.txt.example README.md 开启壁纸.command 关闭壁纸.command \
+            -C .. LICENSE
+        working-directory: macos
+        shell: bash
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: bin-macos
+          path: macos/KiloWallpaper-macos.tar.gz
+          if-no-files-found: error
+
   # ==================== README 数字校验 ====================
 
   verify:
@@ -211,7 +243,7 @@ jobs:
 
   release:
     name: 汇总发布
-    needs: [build-cpp, build-c, build-rust, build-zig, build-asm]
+    needs: [build-cpp, build-c, build-rust, build-zig, build-asm, build-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
     # GITHUB_TOKEN 默认只有 contents:read，gh release create 需要写权限。
@@ -252,7 +284,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
         shell: pwsh
 
-      - name: 准备上传文件（带语言前缀，五套 exe 同名会互相覆盖；asm 仅主程序无守护）
+      - name: 准备上传文件（Windows exe 加语言前缀；macOS 独立 tar.gz）
         run: |
           New-Item -ItemType Directory -Force -Path upload | Out-Null
           Copy-Item artifacts\bin-cpp\DynamicWallpaper.exe      upload\DynamicWallpaper-cpp.exe
@@ -264,10 +296,11 @@ jobs:
           Copy-Item artifacts\bin-zig\DynamicWallpaper.exe      upload\DynamicWallpaper-zig.exe
           Copy-Item artifacts\bin-zig\DynamicWallpaperGuard.exe upload\DynamicWallpaperGuard-zig.exe
           Copy-Item artifacts\bin-asm\DynamicWallpaper.exe      upload\DynamicWallpaper-asm.exe
+          Copy-Item artifacts\bin-macos\KiloWallpaper-macos.tar.gz upload\KiloWallpaper-macos.tar.gz
           Get-ChildItem upload | Select-Object Name, Length
         shell: pwsh
 
-      - name: 上传产物（逐个上传 + 每文件独立重试 + 收尾校验 10 个资产齐全）
+      - name: 上传产物（逐个上传 + 每文件独立重试 + 收尾校验 11 个资产齐全）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -278,10 +311,11 @@ jobs:
             'DynamicWallpaper-rust.exe', 'DynamicWallpaperGuard-rust.exe',
             'DynamicWallpaper-zig.exe', 'DynamicWallpaperGuard-zig.exe',
             'DynamicWallpaper-asm.exe',
+            'KiloWallpaper-macos.tar.gz',
             $zip
           )
           # uploads.github.com 对新建 release 间歇 404（本地单文件稳定、CI 批量必挂），
-          # 且批量上传时四套同名 exe 互相覆盖——故：带前缀 + 逐个传 + 独立重试，
+          # 且批量上传时 Windows 各版同名 exe 会互相覆盖——故：带前缀 + 逐个传 + 独立重试，
           # 每轮先查缺哪些再只传缺的，天然幂等。
           for ($round = 1; $round -le 4; $round++) {
             $have = (gh release view "$env:GITHUB_REF_NAME" --json assets | ConvertFrom-Json).assets.name

@@ -2,19 +2,21 @@
 
 [![build](https://github.com/bamboo-echo/KiloWallpaper/actions/workflows/build.yml/badge.svg)](https://github.com/bamboo-echo/KiloWallpaper/actions/workflows/build.yml)
 
-**下载**：[Releases](https://github.com/bamboo-echo/KiloWallpaper/releases/latest) 提供五套实现的
-即用 exe，解压即用，不装任何运行时。cpp / c / rust / zig 含主程序与守护，asm 仅含主程序。
-文件名带语言前缀：`DynamicWallpaper-cpp.exe` / `-c.exe` / `-rust.exe` / `-zig.exe` / `-asm.exe`。
-自己日常用选 **c 版**（视频方案里体积最小、CPU 最低）；以 **cpp 版**为参考基准（本文数字由它产出）。
-换素材：编辑 exe 旁的 `wallpaper.txt` 首行，3 秒内热切换。
+**下载**：[Releases](https://github.com/bamboo-echo/KiloWallpaper/releases/latest) 的后续版本将同时提供 Windows 五套实现的
+即用 exe，以及 macOS 原生版的 `KiloWallpaper-macos.tar.gz`，均不装任何第三方运行时。
+Windows 的 cpp / c / rust / zig 含主程序与守护，asm 仅含主程序；文件名带语言前缀：
+`DynamicWallpaper-cpp.exe` / `-c.exe` / `-rust.exe` / `-zig.exe` / `-asm.exe`。
+自己日常用选 **c 版**（Windows 视频方案里体积最小、CPU 最低）；以 **cpp 版**为参考基准（本文数字由它产出）。
+换素材：编辑可执行文件旁的 `wallpaper.txt` 首行，3 秒内热切换。
 
-用 Win32 原生 API 手写的极简动态壁纸。**播放 2K 视频时只占一个逻辑核的约 2~4%，
+Windows 版用 Win32 原生 API 手写。**播放 2K 视频时只占一个逻辑核的约 2~4%，
 常驻内存约 6.5 MB** —— 「极小占用」说的是这个**运行时开销**，不是文件大小。
+macOS 版使用 Objective-C + AppKit + AVFoundation + ImageIO，同样零第三方依赖。
 
-> 这是一份**最小可读的 Windows 桌面嵌入参考实现**：
-> 1926 行 C++ 串起 DXVA 硬解 → DirectComposition 零拷贝呈现 → Progman/WorkerW 嵌入 →
-> 图标层双向 z 序锚定 → 双进程守护。功能刻意做得少，代码刻意写得短。
-> 可执行文件名仍为 `DynamicWallpaper.exe` / `DynamicWallpaperGuard.exe`。
+> 这是一份**最小可读的桌面嵌入参考实现**：
+> Windows 以 1926 行 C++ 串起 DXVA 硬解 → DirectComposition 零拷贝呈现 → Progman/WorkerW 嵌入 →
+> 图标层双向 z 序锚定 → 双进程守护；macOS 则走原生桌面窗口与 AVPlayerLayer。
+> 功能刻意做得少，代码刻意写得短。
 
 ---
 
@@ -76,9 +78,9 @@ CPU 也是一个核跑不满。这里整个程序（含守护进程）常驻约 
 
 ---
 
-## 多语言实现对照
+## Windows 多语言实现对照
 
-仓库里有**五套**独立实现，都只用 Windows 系统 DLL，运行时不依赖任何第三方库。
+Windows 侧有**五套**独立实现，都只用 Windows 系统 DLL，运行时不依赖任何第三方库。
 共享同一套约定：配置文件 `wallpaper.txt`（放可执行文件旁边，不入库）、
 窗口类名 `DynamicWallpaper`、退出握手 `wallpaper.quit` → `wallpaper.graceful`。
 
@@ -145,7 +147,28 @@ zig 多出来的 88 MB 查到了底：跳过 MF 解码器（`KW_NO_READER=1`）�
 
 ---
 
-## 快速开始
+## macOS 快速开始
+
+[`macos/`](macos/) 是独立的原生实现：窗口位于系统壁纸之上、Finder 桌面图标之下，
+加入所有 Space，不抢鼠标与焦点。支持 AVFoundation 可解码的视频、ImageIO 静态图与 GIF、
+cover 缩放、静音循环、单实例、3 秒热重载和 `wallpaper.quit` 优雅关闭；无守护进程。
+
+```sh
+cd macos
+./build.sh
+cp wallpaper.txt.example wallpaper.txt
+# 把 wallpaper.txt 第一行改成实际素材路径，再启动
+./DynamicWallpaper
+```
+
+也可以双击 `开启壁纸.command` 后台运行、双击 `关闭壁纸.command` 退出。
+命令行指定素材时同样遵循命令行优先，并停用配置热重载。
+要求 macOS 12+ 与正常的 Xcode Command Line Tools；本机 macOS 15.2 / Apple Silicon
+已完成视频和静态图桌面自测。实现细节、自测命令与限制见 [macOS README](macos/README.md)。
+
+---
+
+## Windows 快速开始
 
 要求：Windows 10 1809+ / Windows 11，Visual Studio 2017 及以上（含 Build Tools）带 Windows SDK 10。
 
@@ -238,7 +261,7 @@ uninstall.bat
 
 ---
 
-## 已知限制
+## Windows 已知限制
 
 - 只铺**主显示器**，无多屏支持。
 - 无托盘图标、无设置界面、无音频、无播放列表。
@@ -269,7 +292,7 @@ uninstall.bat
 - AI 生成素材注意合规：若你把 AI 生成的视频作为壁纸再分发，请遵守
   《人工智能生成合成内容标识办法》，**保留容器内的 `ContentProducer` / TC270/TC260
   数字签名等隐式标识，不要剥离**。
-- 本项目只调用 Windows 自带的解码器，不捆绑、不转码任何第三方编解码库。
+- 本项目只调用 Windows / macOS 自带的解码器，不捆绑、不转码任何第三方编解码库。
 
 ## 许可证
 
@@ -283,19 +306,19 @@ uninstall.bat
 每次 push 到 `main`、每个 PR 以及推 `v*` tag 都会跑
 [.github/workflows/build.yml](.github/workflows/build.yml)：
 
-1. **五套实现并行编译**（`windows-2022` runner）：`cpp\build.bat`、`c\build.bat`、
+1. **Windows 五套实现并行编译**（`windows-2022` runner）：`cpp\build.bat`、`c\build.bat`、
    `cargo build --release`（rust）、`zig build`（zig，runner 里现下载官方 0.13.0）、
-   `asm\build.bat`（ml64 + link，零 CRT）。每套产物各自上传为 artifact 并做
-   PE 有效性自检（别人可下载即用，无需自己装工具链）。
-2. **校验 README 数字**：跑 `tools\verify_claims.py`，README 里写的行数与
-   二进制体积必须与实际一致，否则 CI 变红。
-   —— 这条专门防「改了代码忘了更新文档里的数字」。
-3. **tag 汇总发布**：推 `v*` tag 时下载全部产物，加语言前缀（防不同实现的同名 exe
-   互相覆盖）打包成 zip，创建 GitHub Release。asm 版只有主程序，无守护成对。
-4. **零第三方 action**：只用 checkout / upload-artifact / download-artifact / cache，
-   工具链靠 runner 预装（MSVC 2022、Rust stable、Python、gh CLI）与各 `build.bat`
-   自带的 `vswhere` 定位，不需要额外的 setup action。
+   `asm\build.bat`（ml64 + link，零 CRT）。每套产物各自上传为 artifact 并做 PE 有效性自检。
+2. **macOS 原生编译**（`macos-14` runner）：运行 `macos/build.sh`，检查 Mach-O 与命令行，
+   再打包为保留执行权限的 `KiloWallpaper-macos.tar.gz`。
+3. **校验 README 数字**：跑 `tools\verify_claims.py`，README 里写的 Windows C++ 行数与
+   二进制体积必须与实际一致，否则 CI 变红——防止「改了代码忘了更新文档里的数字」。
+4. **tag 汇总发布**：推 `v*` tag 时下载全部产物，Windows exe 加语言前缀，macOS 使用独立
+   tar.gz，创建 GitHub Release 并逐个校验 11 个资产。asm 版只有主程序，无守护成对。
+5. **零第三方 action**：只用 checkout / upload-artifact / download-artifact / cache，
+   工具链靠 runner 预装（MSVC 2022、Rust stable、Python、clang、gh CLI）与各构建脚本，
+   不需要额外的 setup action。
 
-> **CI 验证不了什么**：runner 里没有 Explorer 桌面（无 `Progman` / `WorkerW`），
-> 所以「桌面嵌入是否真的生效」CI 无法验证。那部分由 `wallpaper.embed` 策略标记
-> 与本文「各 Windows 版本的验证状态」一节承担。CI 只保证**能编译 + 数字不漂**。
+> **CI 验证不了什么**：Windows runner 没有 Explorer 桌面，macOS runner 也没有可交互的
+> 用户桌面，所以「嵌入后是否真的正确显示」不能由 CI 代替真机验证。CI 保证能编译、
+> 命令行可运行、产物有效与文档数字不漂；macOS 另提供会实际显示 5 秒的 `--self-test`。
