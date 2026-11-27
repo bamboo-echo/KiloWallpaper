@@ -13,7 +13,7 @@ if [[ ! -f "$ROOT/wallpaper.txt" ]]; then
     print "已创建 wallpaper.txt，请把第一行改成你的素材路径。"
 fi
 
-# 单实例以程序内 flock 为准；PID 文件仅用于关闭脚本与状态展示。
+# 单实例以程序内 flock 为准；PID 文件仅供展示，可能陈旧或被外部覆盖。
 nohup "$ROOT/DynamicWallpaper" >>"$ROOT/debug.log" 2>&1 </dev/null &
 PID=$!
 sleep 0.5
@@ -25,9 +25,17 @@ fi
 
 CODE=0
 wait "$PID" 2>/dev/null || CODE=$?
-if [[ "$CODE" -eq 2 ]]; then
-    print "动态壁纸已经在运行。"
-    exit 0
-fi
-print "动态壁纸启动失败（退出码 $CODE），请查看 $ROOT/debug.log"
+case "$CODE" in
+    2)
+        HOLDER=$(lsof -t "$ROOT/wallpaper.lock" 2>/dev/null | /usr/bin/head -n 1)
+        print "动态壁纸已经在运行${HOLDER:+（PID $HOLDER）}。"
+        exit 0
+        ;;
+    3)
+        print "无法取得单实例锁（目录不可写或锁文件异常），请查看 $ROOT/debug.log"
+        ;;
+    *)
+        print "动态壁纸启动失败（退出码 $CODE），请查看 $ROOT/debug.log"
+        ;;
+esac
 exit "${CODE:-1}"

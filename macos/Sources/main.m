@@ -5,11 +5,19 @@
 #import <sys/file.h>
 #import <fcntl.h>
 #import <limits.h>
+#import <errno.h>
+#import <string.h>
 #import <signal.h>
 #import <unistd.h>
 #import "KWLog.h"
 #import "KWWallpaperWindow.h"
 #import "KWMediaController.h"
+
+typedef NS_ENUM(NSInteger, KWInstanceStatus) {
+    KWInstanceStatusOK = 0,
+    KWInstanceStatusBusy = 2,   // 已有实例：另一个进程持有着锁
+    KWInstanceStatusError = 3,  // 锁文件本身打不开 / 加锁出错
+};
 
 static NSURL *KWExecutableDirectory(void) {
     char path[PATH_MAX];
@@ -109,27 +117,32 @@ static NSURL *KWReadConfiguredURL(NSURL *directory) {
     return self;
 }
 
-- (BOOL)acquireSingleInstance {
-    // 锁文件与 PID 文件分离：PID 文件可被外部覆盖，锁文件 inode 必须保持稳定。
+- (KWInstanceStatus)acquireSingleInstance {
+    // 锁文件与 PID 文件分离：锁文件 inode 必须稳定，否则外部覆盖 PID 会让第二实例绕过检查。
     const char *lockPath = self.lockURL.path.fileSystemRepresentation;
     self.lockFD = open(lockPath, O_CREAT | O_RDWR, 0600);
-    if (self.lockFD < 0 || flock(self.lockFD, LOCK_EX | LOCK_NB) != 0) {
-        if (self.lockFD >= 0) {
-            close(self.lockFD);
-            self.lockFD = -1;
-        }
-        KWLog(@"[app] another instance is already running");
-        return NO;
+    if (self.lockFD < 0) {
+        KWLog(@"[app] cannot open lock file %@: %s", self.lockURL.path, strerror(errno));
+        return KWInstanceStatusError;
     }
-
-    NSString *pid = [NSString stringWithFormat:@"%d\n", getpid()];
-    if (![pid writeToURL:self.pidURL atomically:YES encoding:NSUTF8StringEncoding error:NULL]) {
-        KWLog(@"[app] cannot write PID file: %@", self.pidURL.path);
+    if (flock(self.lockFD, LOCK_EX | LOCK_NB) != 0) {
+        int saved = errno;
         close(self.lockFD);
         self.lockFD = -1;
-        return NO;
+        if (saved == EWOULDBLOCK || saved == EAGAIN) {
+            KWLog(@"[app] another instance is already running");
+            return KWInstanceStatusBusy;
+        }
+        KWLog(@"[app] cannot lock %@: %s", self.lockURL.path, strerror(saved));
+        return KWInstanceStatusError;
     }
-    return YES;
+
+    // PID 文件只是展示信息：关闭脚本以锁持有者为准，写失败不该阻止壁纸运行。
+    NSString *pid = [NSString stringWithFormat:@"%d\n", getpid()];
+    if (![pid writeToURL:self.pidURL atomically:YES encoding:NSUTF8StringEncoding error:NULL]) {
+        KWLog(@"[app] warning: cannot write PID file: %@", self.pidURL.path);
+    }
+    return KWInstanceStatusOK;
 }
 
 - (void)releaseSingleInstance {
@@ -153,7 +166,8 @@ static NSURL *KWReadConfiguredURL(NSURL *directory) {
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;
-    if (![self acquireSingleInstance]) exit(2);
+    KWInstanceStatus instance = [self acquireSingleInstance];
+    if (instance != KWInstanceStatusOK) exit(instance);
     [NSFileManager.defaultManager removeItemAtURL:self.quitURL error:nil];
     [self installSignalHandler:SIGTERM];
     [self installSignalHandler:SIGINT];
