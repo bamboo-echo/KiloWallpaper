@@ -309,7 +309,7 @@ uninstall.bat
 1. **Windows 五套实现并行编译**（`windows-2022` runner）：`cpp\build.bat`、`c\build.bat`、
    `cargo build --release`（rust）、`zig build`（zig，runner 里现下载官方 0.13.0）、
    `asm\build.bat`（ml64 + link，零 CRT）。每套产物各自上传为 artifact 并做 PE 有效性自检。
-2. **macOS 原生编译**（`macos-14` runner）：运行 `macos/build.sh`，检查 Mach-O 与命令行，
+2. **macOS 原生编译**（`macos-latest` runner）：运行 `macos/build.sh`，检查 Mach-O 与命令行，
    再打包为保留执行权限的 `KiloWallpaper-macos.tar.gz`。
 3. **校验 README 数字**：跑 `tools\verify_claims.py`，README 里写的 Windows C++ 行数与
    二进制体积必须与实际一致，否则 CI 变红——防止「改了代码忘了更新文档里的数字」。
